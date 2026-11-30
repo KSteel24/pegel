@@ -141,7 +141,7 @@ html.col .sheet.open{transform:translate(-50%,0)}
     <label class="field">Layout dreht nicht mit (Hochformat)<input type="checkbox" id="lock"></label>
     <p class="hint">Der Plan-Strich im Wasser zeigt, wo dein Pegel jetzt sein sollte, gleichmäßig verteilt zwischen Tagesbeginn und -ende. Erinnerungen kommen nur, solange Pegel offen oder im Hintergrund aktiv ist. Alles bleibt lokal auf diesem Gerät.</p>
     <button class="go" id="save">Speichern</button>
-    <p class="hint">Pegel Version 6</p>
+    <p class="hint">Pegel Version 7 · Das iPhone dreht die Anzeige selbst. Ganz verhindern geht nur mit der Rotationssperre im Kontrollzentrum, die Wellen reagieren trotzdem auf die Neigung.</p>
     <div class="mini"><button id="exp">Backup kopieren</button><button id="imp">Backup einfügen</button></div>
     <textarea id="bk" placeholder="Backup-Text hier" aria-label="Backup"></textarea>
   </div>
@@ -292,7 +292,7 @@ var sea={ripples:[],drops:[],bub:[],pops:[],conf:[],ph:0,
   for(i=0;i<8;i++)sea.bub.push({x:x+(Math.random()-.5)*60,y:H,r:2+Math.random()*5,v:.6+Math.random()*1.2,w:Math.random()*6})},
  celebrate:function(){for(var i=0;i<70;i++){var an=-Math.PI/2+(Math.random()-.5)*2.4,sp=5+Math.random()*9;
   sea.conf.push({x:W/2,y:H*.62,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,r:2+Math.random()*3,l:1,c:Math.random()<.5?'#ffd166':'#eafcff'})}}};
-function applyLock(){var land=innerWidth>innerHeight;document.documentElement.classList.toggle('col',!!(S.lock&&land))}
+function applyLock(){var land=innerWidth>innerHeight;if(land&&S.lock&&!applyLock.t){applyLock.t=1;try{toast('Tipp: Rotationssperre im Kontrollzentrum einschalten')}catch(e){}}document.documentElement.classList.toggle('col',!!(S.lock&&land))}
 function rs(){applyLock();dpr=Math.min(2,window.devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',rs);addEventListener('orientationchange',function(){setTimeout(rs,250)});rs();
 function baseY(f){return H*(1-(.05+f*.9))}
