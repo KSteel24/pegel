@@ -27,7 +27,7 @@ canvas#sea{position:absolute;inset:0;width:100%;height:100%;display:block;touch-
 .icon{background:rgba(234,252,255,.14);border:0;color:var(--foam);height:40px;min-width:40px;padding:0 14px;border-radius:20px;font:700 14px var(--f);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .mid{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding-bottom:30px}
-.num{font-size:clamp(88px,28vw,140px);font-weight:800;line-height:.92;letter-spacing:-.045em;font-variant-numeric:tabular-nums;text-shadow:0 2px 30px rgba(4,22,31,.4)}
+.num{font-weight:800;line-height:.92;letter-spacing:-.045em;font-variant-numeric:tabular-nums;text-shadow:0 2px 30px rgba(4,22,31,.4)}
 .num small{font-size:.26em;font-weight:700;letter-spacing:0;margin-left:.15em;opacity:.8}
 .pct{margin-top:6px;font-size:15px;font-weight:700;opacity:.85}
 .pace{margin-top:14px;font-size:15px;font-weight:700;padding:7px 14px;border-radius:16px;background:rgba(4,22,31,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -85,6 +85,10 @@ textarea{width:100%;height:70px;margin-top:10px;border:2px solid rgba(5,32,44,.1
 .ob input{font:800 30px var(--f);border:0;border-radius:18px;padding:16px;background:var(--foam);color:var(--ink);text-align:center}
 .ob .go{background:var(--foam);color:var(--ink)}
 .ob .skip{background:none;border:0;color:var(--foam);opacity:.7;font:700 15px var(--f);padding:10px}
+html.col .top,html.col .mid,html.col .bot{width:min(100%,430px);align-self:center}
+html.col .sheet{left:50%;right:auto;width:min(100%,430px);transform:translate(-50%,105%)}
+html.col .sheet.open{transform:translate(-50%,0)}
+.num{font-size:clamp(64px,min(28vw,19vh),140px)}
 @media (prefers-reduced-motion:reduce){.sheet,.amt,.toast{transition:none}}
 </style>
 </head>
@@ -134,10 +138,10 @@ textarea{width:100%;height:70px;margin-top:10px;border:2px solid rgba(5,32,44,.1
     <label class="field">Alle (Minuten)<input type="number" id="rInt" min="15" max="240" step="5" inputmode="numeric"></label>
     <label class="field">Ton beim Eintragen<input type="checkbox" id="snd"></label>
     <label class="field">Neigung steuert die Wellen<input type="checkbox" id="tilt"></label>
-    <label class="field">Querformat aus (Rotation sperren)<input type="checkbox" id="lock"></label>
+    <label class="field">Layout dreht nicht mit (Hochformat)<input type="checkbox" id="lock"></label>
     <p class="hint">Der Plan-Strich im Wasser zeigt, wo dein Pegel jetzt sein sollte, gleichmäßig verteilt zwischen Tagesbeginn und -ende. Erinnerungen kommen nur, solange Pegel offen oder im Hintergrund aktiv ist. Alles bleibt lokal auf diesem Gerät.</p>
     <button class="go" id="save">Speichern</button>
-    <p class="hint">Pegel Version 5</p>
+    <p class="hint">Pegel Version 6</p>
     <div class="mini"><button id="exp">Backup kopieren</button><button id="imp">Backup einfügen</button></div>
     <textarea id="bk" placeholder="Backup-Text hier" aria-label="Backup"></textarea>
   </div>
@@ -219,7 +223,7 @@ function add(ml,x,y){
  else{buzz(12);plop(false)}
 }
 document.querySelectorAll('.amt').forEach(function(b){b.addEventListener('click',function(e){
- motionPerm();add(+b.dataset.a,b.offsetLeft+b.offsetWidth/2,0)})});
+ var r=b.getBoundingClientRect();motionPerm();add(+b.dataset.a,r.left+r.width/2,r.top)})});
 $('undo').onclick=function(){tday().pop();save();render();buzz(8)};
 
 /* sheets */
@@ -270,7 +274,11 @@ setInterval(tick,30000);setInterval(render,60000);
 var tilt=0,tiltT=0,sv=0,motionAsked=false;
 function motionPerm(){if(motionAsked||!S.tilt)return;motionAsked=true;
  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().then(function(r){if(r==='granted')listen()}).catch(function(){})}else listen()}catch(e){}}
-function listen(){addEventListener('deviceorientation',function(e){if(!S.tilt||e.gamma==null)return;tiltT=Math.max(-1,Math.min(1,e.gamma/35))})}
+function listen(){addEventListener('deviceorientation',function(e){if(!S.tilt||e.beta==null||e.gamma==null)return;
+ var b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180,dx=Math.cos(b)*Math.sin(g),dy=-Math.sin(b);
+ var a=typeof window.orientation==='number'?window.orientation:((screen.orientation&&screen.orientation.angle)||0);a=((a%360)+360)%360;
+ var land=innerWidth>innerHeight,s=!land?dx:(a===270?dy:(a===90?-dy:dx));
+ tiltT=Math.max(-1,Math.min(1,-s/0.55))})}
 if(!(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'))listen();
 
 /* sea */
@@ -284,11 +292,7 @@ var sea={ripples:[],drops:[],bub:[],pops:[],conf:[],ph:0,
   for(i=0;i<8;i++)sea.bub.push({x:x+(Math.random()-.5)*60,y:H,r:2+Math.random()*5,v:.6+Math.random()*1.2,w:Math.random()*6})},
  celebrate:function(){for(var i=0;i<70;i++){var an=-Math.PI/2+(Math.random()-.5)*2.4,sp=5+Math.random()*9;
   sea.conf.push({x:W/2,y:H*.62,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,r:2+Math.random()*3,l:1,c:Math.random()<.5?'#ffd166':'#eafcff'})}}};
-function applyLock(){var a=$('app'),st=a.style,land=innerWidth>innerHeight;
- if(S.lock&&land){var ang=typeof window.orientation==='number'?window.orientation:((screen.orientation&&screen.orientation.angle)||0);ang=((ang%360)+360)%360;
-  st.inset='auto';st.left='0';st.top='0';st.width=innerHeight+'px';st.height=innerWidth+'px';st.transformOrigin='0 0';
-  st.transform=ang===270?'translateX('+innerWidth+'px) rotate(90deg)':'translateY('+innerHeight+'px) rotate(-90deg)'}
- else{st.inset='0';st.left=st.top=st.width=st.height=st.transform=st.transformOrigin=''}}
+function applyLock(){var land=innerWidth>innerHeight;document.documentElement.classList.toggle('col',!!(S.lock&&land))}
 function rs(){applyLock();dpr=Math.min(2,window.devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',rs);addEventListener('orientationchange',function(){setTimeout(rs,250)});rs();
 function baseY(f){return H*(1-(.05+f*.9))}
@@ -362,7 +366,7 @@ render();shown=target;mlS=total();ob();
 document.addEventListener('visibilitychange',function(){if(!document.hidden)render()});
 requestAnimationFrame(frame);
 /* tap on water = ripple only */
-cv.addEventListener('pointerdown',function(e){sea.ripples.push({x:e.offsetX,t:0,a:5});buzz(5);motionPerm()});
+cv.addEventListener('pointerdown',function(e){sea.ripples.push({x:e.clientX,t:0,a:5});buzz(5);motionPerm()});
 try{if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js')}catch(e){}
 })();
 </script>
