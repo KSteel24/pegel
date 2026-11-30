@@ -134,6 +134,7 @@ textarea{width:100%;height:70px;margin-top:10px;border:2px solid rgba(5,32,44,.1
     <label class="field">Alle (Minuten)<input type="number" id="rInt" min="15" max="240" step="5" inputmode="numeric"></label>
     <label class="field">Ton beim Eintragen<input type="checkbox" id="snd"></label>
     <label class="field">Neigung steuert die Wellen<input type="checkbox" id="tilt"></label>
+    <label class="field">Hochformat festhalten<input type="checkbox" id="lock"></label>
     <p class="hint">Der Plan-Strich im Wasser zeigt, wo dein Pegel jetzt sein sollte, gleichmäßig verteilt zwischen Tagesbeginn und -ende. Erinnerungen kommen nur, solange Pegel offen oder im Hintergrund aktiv ist. Alles bleibt lokal auf diesem Gerät.</p>
     <button class="go" id="save">Speichern</button>
     <div class="mini"><button id="exp">Backup kopieren</button><button id="imp">Backup einfügen</button></div>
@@ -155,7 +156,7 @@ textarea{width:100%;height:70px;margin-top:10px;border:2px solid rgba(5,32,44,.1
 var K='pegel.v2',S;
 function load(){var r=null;try{r=JSON.parse(localStorage.getItem(K))}catch(e){}
  if(!r){try{r=JSON.parse(localStorage.getItem('pegel.v1'))}catch(e){}if(r)r.onb=true}
- S=Object.assign({goal:2500,rOn:false,rInt:90,rFrom:'08:00',rTo:'21:00',snd:true,tilt:true,onb:false,log:{}},r||{})}
+ S=Object.assign({goal:2500,rOn:false,rInt:90,rFrom:'08:00',rTo:'21:00',snd:true,tilt:true,lock:true,onb:false,log:{}},r||{})}
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 function dk(d){d=d||new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
 function p2(n){return String(n).padStart(2,'0')}
@@ -217,7 +218,7 @@ function add(ml,x,y){
  else{buzz(12);plop(false)}
 }
 document.querySelectorAll('.amt').forEach(function(b){b.addEventListener('click',function(e){
- var r=b.getBoundingClientRect();motionPerm();add(+b.dataset.a,r.left+r.width/2,r.top)})});
+ motionPerm();add(+b.dataset.a,b.offsetLeft+b.offsetWidth/2,0)})});
 $('undo').onclick=function(){tday().pop();save();render();buzz(8)};
 
 /* sheets */
@@ -232,7 +233,7 @@ function renderList(){var a=tday();
  $('list').querySelectorAll('button').forEach(function(b){b.onclick=function(){tday().splice(+b.dataset.i,1);save();render();renderList()}})}
 $('bToday').onclick=function(){renderList();open('sToday')};
 $('custGo').onclick=function(){var v=Math.round(+$('cust').value);if(!(v>=10&&v<=2000)){toast('10 bis 2000 ml');return}
- $('cust').value='';add(v,innerWidth/2,innerHeight*.8);renderList()};
+ $('cust').value='';add(v,W/2,0);renderList()};
 $('bHist').onclick=function(){
  var D=[],L=['So','Mo','Di','Mi','Do','Fr','Sa'],tot=0,hit=0,best=0,i;
  for(i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var v=sum(S.log[dk(d)]);D.push({v:v,l:L[d.getDay()],t:i===0});tot+=v;if(v>=S.goal)hit++;best=Math.max(best,v)}
@@ -242,10 +243,10 @@ $('bHist').onclick=function(){
  $('dl').innerHTML=D.map(function(x){return '<span>'+x.l+'</span>'}).join('');
  $('stats').innerHTML='<div><b>'+Math.round(tot/7)+'</b><span>ml pro Tag</span></div><div><b>'+hit+'/7</b><span>Ziel erreicht</span></div><div><b>'+streak()+'</b><span>Tage in Folge</span></div>';
  open('sHist')};
-$('bSet').onclick=function(){$('goal').value=S.goal;$('rOn').checked=S.rOn;$('rInt').value=S.rInt;$('rFrom').value=S.rFrom;$('rTo').value=S.rTo;$('snd').checked=S.snd;$('tilt').checked=S.tilt;$('bk').value='';open('sSet')};
+$('bSet').onclick=function(){$('goal').value=S.goal;$('rOn').checked=S.rOn;$('rInt').value=S.rInt;$('rFrom').value=S.rFrom;$('rTo').value=S.rTo;$('snd').checked=S.snd;$('tilt').checked=S.tilt;$('lock').checked=S.lock;$('bk').value='';open('sSet')};
 $('save').onclick=function(){
  S.goal=Math.max(500,Math.min(6000,+$('goal').value||2500));S.rOn=$('rOn').checked;S.rInt=Math.max(15,+$('rInt').value||90);
- S.rFrom=$('rFrom').value||'08:00';S.rTo=$('rTo').value||'21:00';S.snd=$('snd').checked;S.tilt=$('tilt').checked;save();
+ S.rFrom=$('rFrom').value||'08:00';S.rTo=$('rTo').value||'21:00';S.snd=$('snd').checked;S.tilt=$('tilt').checked;S.lock=$('lock').checked;save();rs();
  if(S.rOn&&'Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}
  closeAll();render();toast('Gespeichert')};
 $('exp').onclick=function(){var t=JSON.stringify(S);$('bk').value=t;
@@ -282,8 +283,13 @@ var sea={ripples:[],drops:[],bub:[],pops:[],conf:[],ph:0,
   for(i=0;i<8;i++)sea.bub.push({x:x+(Math.random()-.5)*60,y:H,r:2+Math.random()*5,v:.6+Math.random()*1.2,w:Math.random()*6})},
  celebrate:function(){for(var i=0;i<70;i++){var an=-Math.PI/2+(Math.random()-.5)*2.4,sp=5+Math.random()*9;
   sea.conf.push({x:W/2,y:H*.62,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,r:2+Math.random()*3,l:1,c:Math.random()<.5?'#ffd166':'#eafcff'})}}};
-function rs(){dpr=Math.min(2,window.devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
-addEventListener('resize',rs);rs();
+function applyLock(){var a=$('app'),st=a.style,land=innerWidth>innerHeight;
+ if(S.lock&&land){var ang=typeof window.orientation==='number'?window.orientation:((screen.orientation&&screen.orientation.angle)||0);ang=((ang%360)+360)%360;
+  st.inset='auto';st.left='0';st.top='0';st.width=innerHeight+'px';st.height=innerWidth+'px';st.transformOrigin='0 0';
+  st.transform=ang===270?'translateX('+innerWidth+'px) rotate(90deg)':'translateY('+innerHeight+'px) rotate(-90deg)'}
+ else{st.inset='0';st.left=st.top=st.width=st.height=st.transform=st.transformOrigin=''}}
+function rs(){applyLock();dpr=Math.min(2,window.devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',rs);addEventListener('orientationchange',function(){setTimeout(rs,250)});rs();
 function baseY(f){return H*(1-(.05+f*.9))}
 function waveY(x,base,amp,ph){
  var y=base+Math.sin(x/W*Math.PI*2*1.2+ph)*amp+Math.sin(x/W*Math.PI*5.3-ph*1.7)*amp*.28;
@@ -355,7 +361,7 @@ render();shown=target;mlS=total();ob();
 document.addEventListener('visibilitychange',function(){if(!document.hidden)render()});
 requestAnimationFrame(frame);
 /* tap on water = ripple only */
-cv.addEventListener('pointerdown',function(e){sea.ripples.push({x:e.clientX,t:0,a:5});buzz(5);motionPerm()});
+cv.addEventListener('pointerdown',function(e){sea.ripples.push({x:e.offsetX,t:0,a:5});buzz(5);motionPerm()});
 try{if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js')}catch(e){}
 })();
 </script>
